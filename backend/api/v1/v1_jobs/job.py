@@ -771,11 +771,18 @@ def transform_form_data_for_report(
         form_data_instances = list(main_form_data)
 
         question_groups = []
+        # Remember which form each group belongs to, so the report can label
+        # a section with its monitoring form name. Without it, groups from
+        # different monitoring forms stack in one column with no divider and
+        # a reader reads one form's answers as another form's inspection.
+        group_form_names = {}
         for f in forms:
             form_question_groups = f.form_question_group.order_by(
                 "order"
             ).all()
-            question_groups.extend(form_question_groups)
+            for qg in form_question_groups:
+                question_groups.append(qg)
+                group_form_names[qg.id] = f.name
 
         result = []
 
@@ -823,6 +830,7 @@ def transform_form_data_for_report(
                             f"{question_group.label or question_group.name} "
                             f"[{repeat_idx + 1}]"
                         ),
+                        "form_name": group_form_names[question_group.id],
                         "questions": [],
                     }
                     for question in questions:
@@ -939,6 +947,7 @@ def transform_form_data_for_report(
                 # Non-repeatable group: original logic
                 group_data = {
                     "name": question_group.label or question_group.name,
+                    "form_name": group_form_names[question_group.id],
                     "questions": [],
                 }
                 for question in questions:

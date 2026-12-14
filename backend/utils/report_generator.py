@@ -182,8 +182,18 @@ def generate_datapoint_report(
         tbl_header = OxmlElement('w:tblHeader')
         header_row._tr.get_or_add_trPr().append(tbl_header)
 
-        # Process each group for this specific table
+        # Process each group for this specific table.
+        # current_section starts at the registration form name (the report
+        # title) so its groups get no redundant divider; each monitoring form
+        # emits a labelled section header the first time its groups appear.
+        current_section = form_name
         for group in report_data:
+            group_form_name = group.get("form_name")
+            if group_form_name and group_form_name != current_section:
+                current_section = group_form_name
+                add_form_section_header(
+                    table, group_form_name, total_cols
+                )
             group_name = group.get("name", None)
             questions = group.get("questions", [])
 
@@ -364,6 +374,29 @@ def generate_datapoint_report(
             }
         )  # pragma: no cover
         raise
+
+
+def add_form_section_header(table, form_name, total_cols):
+    """Add a full-width, shaded section header naming a monitoring form.
+
+    Lets a reader tell which monitoring form each following question group
+    belongs to, so answers from one form aren't read as another's inspection.
+    """
+    section_row = table.add_row()
+    merged_cell = section_row.cells[0]
+    for i in range(1, min(total_cols, len(section_row.cells))):
+        merged_cell = merged_cell.merge(section_row.cells[i])
+    merged_cell.text = f"Monitoring Form: {form_name}"
+    for paragraph in merged_cell.paragraphs:
+        paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        for run in paragraph.runs:
+            run.bold = True
+            run.font.size = Pt(13)
+    tc = merged_cell._tc
+    tcPr = tc.get_or_add_tcPr()
+    shd = OxmlElement('w:shd')
+    shd.set(qn('w:fill'), 'd9e2f3')
+    tcPr.append(shd)
 
 
 def safe_set_cell_text(row, col_idx, text):
